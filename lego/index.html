@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Montagem Lego</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; font-family: system-ui, sans-serif; overflow: hidden; }
+  #pagina { position: absolute; inset: 0 0 64px 0; width: 100%; height: calc(100% - 64px); object-fit: contain; }
+  #barra { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; display: flex; align-items: center; justify-content: center; gap: 16px; background: #222; color: #fff; font-size: 24px; }
+  button { font-size: 24px; padding: 8px 28px; border: 0; border-radius: 8px; background: #444; color: #fff; cursor: pointer; }
+  button:focus, input:focus { outline: 4px solid #f5c400; }
+  input { width: 90px; font-size: 24px; text-align: center; border-radius: 8px; border: 0; padding: 6px; }
+</style>
+</head>
+<body>
+<img id="pagina" src="paginas/001.jpg" alt="Página do manual">
+<div id="barra">
+  <button id="ant" aria-label="Página anterior">&#9664;</button>
+  <span><input id="num" type="number" min="1" inputmode="numeric" aria-label="Ir para a página"> / <span id="total"></span></span>
+  <button id="prox" aria-label="Próxima página">&#9654;</button>
+</div>
+<script>
+  const TOTAL = 444;
+  const img = document.getElementById('pagina'), num = document.getElementById('num');
+  const arquivo = n => 'paginas/' + String(n).padStart(3, '0') + '.jpg';
+  document.getElementById('total').textContent = TOTAL;
+  num.max = TOTAL;
+  let atual = 1;
+
+  function ir(n) {
+    atual = Math.min(TOTAL, Math.max(1, n | 0 || 1));
+    img.src = arquivo(atual);
+    num.value = atual;
+    history.replaceState(null, '', '#' + atual);
+    try { localStorage.setItem('lego-pagina', atual); } catch (e) {}
+    if (atual < TOTAL) new Image().src = arquivo(atual + 1); // pré-carrega a próxima
+  }
+
+  document.getElementById('ant').onclick = () => ir(atual - 1);
+  document.getElementById('prox').onclick = () => ir(atual + 1);
+  num.onchange = () => ir(num.value);
+  img.onclick = e => ir(e.clientX < innerWidth / 2 ? atual - 1 : atual + 1);
+
+  // Controle remoto / teclado: setas e Page Up/Down mudam de página (fora do campo de número)
+  document.addEventListener('keydown', e => {
+    if (e.target === num && /^(\d|Backspace|Enter)$/.test(e.key)) return;
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { ir(atual + 1); e.preventDefault(); }
+    if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { ir(atual - 1); e.preventDefault(); }
+  });
+
+  let salva = null;
+  try { salva = localStorage.getItem('lego-pagina'); } catch (e) {}
+  ir(parseInt(location.hash.slice(1)) || salva || 1);
+</script>
+</body>
+</html>
