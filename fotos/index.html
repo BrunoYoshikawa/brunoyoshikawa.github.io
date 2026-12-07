@@ -320,7 +320,7 @@
 
   // Firebase: lista de arquivadas para todos; login e álbum só para os noivos
   let parar = null;
-  const firebase = import('../server/firebase-db.js?v=20261207b');
+  const firebase = import('../server/firebase-db.js?v=20261207c');
   const arquivoPronto = firebase.then(mod => new Promise(ok => {
     mod.dbService.subscribeToArchive(nova => { aplicaArquivo(nova); ok(); }, err => { console.error(err); ok(); });
     mod.authService.onChange(user => {

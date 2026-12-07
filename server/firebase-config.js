@@ -13,4 +13,4 @@ export const firebaseConfig = {
 // ao Firestore que não vêm do site. Chave de SITE (pública), registrada em
 // Firebase Console > App Check > Web-RSVP. Vazio = App Check desligado.
 // (O provedor reCAPTCHA v3 "clássico" foi descontinuado no Firebase.)
-export const RECAPTCHA_SITE_KEY = "6LcHLN8tAAAAANrYykNFUJ6QnmCKtRSErw3Bstl8";
+export const RECAPTCHA_SITE_KEY = "6LcHLN8tAAAAAEylgZPcdWy1jantrosEDNSCb1lR";
