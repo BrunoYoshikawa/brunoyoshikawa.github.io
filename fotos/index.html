@@ -28,12 +28,19 @@
   #grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; max-width: 1400px; margin: 0 auto; padding: 8px 6px 40px; }
   .item { position: relative; aspect-ratio: 1; background: #e5dcc7; scroll-margin-top: 140px; }
   .item .abrir { padding: 0; border: 0; width: 100%; height: 100%; background: none; cursor: zoom-in; display: block; }
-  .item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .item img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .3s; }
+  .item img.ok { opacity: 1; }
+  /* Brilho enquanto a miniatura carrega */
+  .item:has(img:not(.ok)) { background: linear-gradient(100deg, #e5dcc7 30%, #f3ecdc 50%, #e5dcc7 70%) 0 0 / 300% 100%; animation: brilho 1.4s linear infinite; }
+  @keyframes brilho { to { background-position: -150% 0; } }
+  .girando::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: gira .8s linear infinite; }
+  @keyframes gira { to { transform: rotate(360deg); } }
+  #carregandoFoto { position: absolute; top: calc(50% - 28px); left: 50%; transform: translate(-50%, -50%); color: #fff; font-size: 15px; }
+  @media (prefers-reduced-motion: reduce) { .item:has(img:not(.ok)), .girando::before { animation: none; } }
   .item button:focus-visible { outline: 3px solid #2f6fa1; outline-offset: 2px; }
   .coracao { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .35); color: #fff; font-size: 18px; line-height: 34px; cursor: pointer; }
   .coracao[aria-pressed="true"] { background: #c0392b; }
   body:not(.noivos) .coracao { display: none; }
-  #fim { height: 1px; }
   #status { text-align: center; color: #5f6d6a; padding: 0 0 40px; }
   [hidden] { display: none !important; }
 
@@ -43,7 +50,7 @@
   .controles button, .controles a { font: inherit; font-size: 15px; color: #fff; background: rgba(255, 255, 255, .12); border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; text-decoration: none; }
   .controles button:focus-visible, .controles a:focus-visible { outline: 3px solid #f5c400; }
   #albumVisor[aria-pressed="true"] { background: #c0392b; }
-  body:not(.noivos) #albumVisor { display: none; }
+  body:not(.noivos) #albumVisor, body:not(.noivos) #arquivarVisor { display: none; }
   #fechar { position: absolute; top: 12px; right: 12px; font-size: 22px; line-height: 1; padding: 8px 14px; color: #fff; background: rgba(255, 255, 255, .12); border: 0; border-radius: 8px; cursor: pointer; z-index: 1; }
 </style>
 </head>
@@ -60,17 +67,18 @@
 </div>
 
 <main id="grade" aria-label="Fotos do casamento"></main>
-<div id="fim"></div>
 <p id="status" role="status">Carregando…</p>
 
 <dialog id="visor" aria-label="Foto ampliada">
   <button id="fechar" aria-label="Fechar">&times;</button>
   <img id="grande" alt="">
+  <span id="carregandoFoto" class="girando" hidden>Carregando foto…</span>
   <div class="controles">
     <button id="ant" aria-label="Foto anterior">&#9664;</button>
     <span id="pos"></span>
     <button id="prox" aria-label="Próxima foto">&#9654;</button>
     <button id="albumVisor" aria-pressed="false">&#9825; Álbum</button>
+    <button id="arquivarVisor">Arquivar</button>
     <a id="baixar" target="_blank" rel="noopener">Abrir</a>
   </div>
 </dialog>
@@ -82,36 +90,47 @@
   const META_ALBUM = 80;  // fotos que os noivos querem escolher
   // Categorias gravadas por preparar.sh em fotos.json (pelo horário das fotos)
   const ABAS = [
-    ['todas', 'Todas'], ['p', 'Preparação'], ['c', 'Cerimônia'], ['f', 'Festa'], ['a', 'After party'], ['album', 'Álbum'],
+    ['todas', 'Todas'], ['p', 'Preparação'], ['c', 'Cerimônia'], ['f', 'Festa'], ['a', 'After party'], ['album', 'Álbum'], ['arquivadas', 'Arquivadas'],
   ];
+  const SO_NOIVOS = ['album', 'arquivadas'];
 
   const $ = id => document.getElementById(id);
   const grade = $('grade'), status = $('status'), visor = $('visor'), grande = $('grande'), slider = $('slider');
   const url = (tipo, foto) => BASE + '/' + tipo + '/' + foto.split('/').map(encodeURIComponent).join('/');
   let fotos = [], lista = [], mostradas = 0, atual = 0, aba = 'todas';
-  const hashInicial = location.hash.slice(1); // a aba Álbum só existe depois do login
+  const hashInicial = location.hash.slice(1); // as abas dos noivos só existem depois do login
   let album = new Set(), db = null; // db: serviço do Firebase, só para os noivos logados
+  let arquivo = new Set();          // fotos arquivadas pelos noivos: somem para todos (config/arquivo)
+  const visiveis = () => fotos.filter(f => !arquivo.has(f[0]));
 
   // ====== Abas ======
   function desenhaAbas() {
-    $('abas').innerHTML = ABAS.filter(([id]) => id !== 'album' || db).map(([id, nome]) => {
-      const n = id === 'todas' ? fotos.length : id === 'album' ? `${album.size}/${META_ALBUM}` : fotos.filter(f => f[1] === id).length;
+    $('abas').innerHTML = ABAS.filter(([id]) => db || !SO_NOIVOS.includes(id)).map(([id, nome]) => {
+      const n = id === 'album' ? `${listaDaAba('album').length}/${META_ALBUM}` : listaDaAba(id).length;
       return `<button type="button" data-aba="${id}" aria-pressed="${id === aba}">${nome}<small>${n}</small></button>`;
     }).join('');
   }
   $('abas').onclick = e => { const b = e.target.closest('button'); if (b) escolheAba(b.dataset.aba); };
 
   function escolheAba(id) {
-    aba = ABAS.some(([a]) => a === id) && (id !== 'album' || db) ? id : 'todas';
-    lista = aba === 'todas' ? fotos.map(f => f[0])
-      : aba === 'album' ? fotos.map(f => f[0]).filter(f => album.has(f)) // ordem cronológica
-      : fotos.filter(f => f[1] === aba).map(f => f[0]);
+    aba = ABAS.some(([a]) => a === id) && (db || !SO_NOIVOS.includes(id)) ? id : 'todas';
+    lista = listaDaAba(aba);
     history.replaceState(null, '', aba === 'todas' ? location.pathname : '#' + aba);
     $('acoesAlbum').hidden = aba !== 'album';
     grade.innerHTML = ''; mostradas = 0;
     slider.max = Math.max(1, lista.length); slider.value = 1; textoSlider();
     desenhaAbas();
     maisFotos();
+    preenche();
+  }
+
+  // Fotos de uma aba, em ordem cronológica
+  function listaDaAba(id) {
+    if (id === 'arquivadas') return fotos.map(f => f[0]).filter(f => arquivo.has(f));
+    const v = visiveis();
+    return id === 'todas' ? v.map(f => f[0])
+      : id === 'album' ? v.map(f => f[0]).filter(f => album.has(f))
+      : v.filter(f => f[1] === id).map(f => f[0]);
   }
 
   // ====== Grade ======
@@ -120,21 +139,26 @@
     for (let i = mostradas; i < ate; i++) {
       const foto = lista[i], item = document.createElement('div');
       item.className = 'item';
-      item.innerHTML = `<button class="abrir" type="button" aria-label="Abrir foto ${i + 1}"><img loading="lazy" decoding="async" alt="" src="${url('thumb', foto)}"></button>`
+      item.innerHTML = `<button class="abrir" type="button" aria-label="Abrir foto ${i + 1}"><img loading="lazy" decoding="async" alt="" onload="this.classList.add('ok')" onerror="this.classList.add('ok')" src="${url('thumb', foto)}"></button>`
         + `<button class="coracao" type="button" aria-label="Escolher para o álbum" aria-pressed="${album.has(foto)}">&#9829;</button>`;
-      item.querySelector('.abrir').onclick = () => abrir(i);
+      item.querySelector('.abrir').onclick = () => abrir(lista.indexOf(foto));
       item.querySelector('.coracao').onclick = () => alternaAlbum(foto);
       item.dataset.foto = foto;
       grade.appendChild(item);
     }
     mostradas = ate;
-    status.textContent = !lista.length ? (aba === 'album' ? 'Nenhuma foto escolhida ainda: toque no ♥ das fotos.' : 'Nenhuma foto.')
-      : mostradas < lista.length ? `${mostradas} de ${lista.length} fotos` : `${lista.length} fotos`;
+    status.classList.toggle('girando', mostradas < lista.length);
+    status.textContent = !lista.length ? (aba === 'album' ? 'Nenhuma foto escolhida ainda: toque no ♥ das fotos.' : aba === 'arquivadas' ? 'Nenhuma foto arquivada.' : 'Nenhuma foto.')
+      : mostradas < lista.length ? `Carregando ${mostradas} de ${lista.length} fotos…` : `${lista.length} fotos`;
   }
 
-  // Carrega o próximo lote quando o fim da grade chega perto da tela
-  new IntersectionObserver(([e]) => { if (e.isIntersecting && mostradas < lista.length) maisFotos(); },
-    { rootMargin: '800px' }).observe($('fim'));
+  // Depois do primeiro lote, continua pondo o resto na grade aos poucos, sem travar a página.
+  // As imagens têm loading="lazy": o navegador só baixa as miniaturas perto da tela.
+  let geracao = 0;
+  function preenche(g = ++geracao) {
+    if (g !== geracao || mostradas >= lista.length) return;
+    setTimeout(() => { if (g === geracao) { maisFotos(mostradas + 5 * LOTE); preenche(g); } }, 50);
+  }
 
   // ====== Pular para (salto rápido) ======
   const textoSlider = () => { $('sliderTxt').textContent = lista.length ? `foto ${slider.value} de ${lista.length}` : ''; };
@@ -159,18 +183,27 @@
   function abrir(i) {
     if (!lista.length) return;
     atual = (i + lista.length) % lista.length;
+    $('carregandoFoto').hidden = false;
     grande.src = url('web', lista[atual]);
+    if (grande.complete) $('carregandoFoto').hidden = true; // já estava em cache
     $('baixar').href = grande.src;
     $('pos').textContent = `${atual + 1} / ${lista.length}`;
     $('albumVisor').setAttribute('aria-pressed', album.has(lista[atual]));
+    $('arquivarVisor').textContent = arquivo.has(lista[atual]) ? 'Restaurar' : 'Arquivar';
     new Image().src = url('web', lista[(atual + 1) % lista.length]); // pré-carrega a próxima
     if (!visor.open) visor.showModal();
     if (atual >= mostradas) maisFotos(atual + 1); // mantém a grade alinhada ao navegar no visor
   }
+  grande.onload = grande.onerror = () => { $('carregandoFoto').hidden = true; };
   $('ant').onclick = () => abrir(atual - 1);
   $('prox').onclick = () => abrir(atual + 1);
   $('fechar').onclick = () => visor.close();
   $('albumVisor').onclick = () => alternaAlbum(lista[atual]);
+  $('arquivarVisor').onclick = () => {
+    const foto = lista[atual];
+    db?.dbService.setArchivedPhoto(foto, !arquivo.has(foto))
+      .catch(err => { console.error(err); alert('Não foi possível arquivar: ' + err.message); });
+  };
   visor.addEventListener('close', () => grade.children[atual]?.querySelector('.abrir')?.focus());
   grande.onclick = e => abrir(e.clientX < innerWidth / 2 ? atual - 1 : atual + 1);
   document.addEventListener('keydown', e => {
@@ -205,44 +238,62 @@
       .then(() => { $('copiar').textContent = `Copiado (${lista.length} fotos)`; setTimeout(() => { $('copiar').textContent = 'Copiar lista do álbum'; }, 2000); });
   };
 
-  // O Firebase só é carregado para quem clica em "área dos noivos" (ou já entrou antes neste navegador)
+  // Arquivo mudou (aqui ou no aparelho do outro): tira/põe as fotos sem perder a posição da rolagem
+  function aplicaArquivo(nova) {
+    arquivo = new Set(nova);
+    if (!fotos.length) return;
+    const fotoAtual = lista[atual], nova_lista = listaDaAba(aba), fica = new Set(nova_lista), antes = new Set(lista);
+    if (nova_lista.some(f => !antes.has(f))) { // voltou foto restaurada: redesenha a aba
+      if (visor.open) visor.close();
+      escolheAba(aba); return;
+    }
+    let saiu = 0;
+    [...grade.children].forEach(el => { if (!fica.has(el.dataset.foto)) { el.remove(); saiu++; } });
+    mostradas -= saiu;
+    lista = nova_lista;
+    slider.max = Math.max(1, lista.length); textoSlider(); desenhaAbas(); maisFotos(mostradas + saiu); preenche(); // repõe o que saiu
+    if (visor.open) {
+      if (!lista.length) visor.close();
+      else abrir(fica.has(fotoAtual) ? lista.indexOf(fotoAtual) : Math.min(atual, lista.length - 1)); // arquivou: mostra a próxima
+    }
+  }
+
+  // Firebase: lista de arquivadas para todos; login e álbum só para os noivos
   let parar = null;
-  async function carregaFirebase() {
-    const mod = await import('../server/firebase-db.js?v=20261207');
+  const firebase = import('../server/firebase-db.js?v=20261207b');
+  const arquivoPronto = firebase.then(mod => new Promise(ok => {
+    mod.dbService.subscribeToArchive(nova => { aplicaArquivo(nova); ok(); }, err => { console.error(err); ok(); });
     mod.authService.onChange(user => {
       parar?.(); parar = null;
       if (!user) { sair(); return; }
       parar = mod.dbService.subscribeToAlbum(nova => {
-        if (!db) { db = mod; document.body.classList.add('noivos'); localStorage.setItem('fotos-noivos', '1'); $('entrar').textContent = 'sair'; }
+        if (!db) { db = mod; document.body.classList.add('noivos'); $('entrar').textContent = 'sair'; }
         atualizaAlbum(nova);
-        if (hashInicial === 'album' && aba !== 'album') escolheAba('album');
+        if (SO_NOIVOS.includes(hashInicial) && aba !== hashInicial) escolheAba(hashInicial);
       }, err => {
         console.error(err);
-        alert(`A conta ${user.email} não tem acesso ao álbum.`);
+        alert(`A conta ${user.email} não tem acesso à área dos noivos.`);
         mod.authService.signOut();
       });
     });
-    return mod;
-  }
+  })).catch(err => console.error('Firebase indisponível', err));
+
   function sair() {
     db = null; album = new Set();
-    document.body.classList.remove('noivos'); localStorage.removeItem('fotos-noivos');
+    document.body.classList.remove('noivos');
     $('entrar').textContent = 'área dos noivos';
-    if (aba === 'album') escolheAba('todas'); else desenhaAbas();
+    if (SO_NOIVOS.includes(aba)) escolheAba('todas'); else desenhaAbas();
   }
-  let firebase = null;
   $('entrar').onclick = async () => {
-    firebase ||= carregaFirebase();
     const mod = await firebase;
     (db ? mod.authService.signOut() : mod.authService.signIn()).catch(err => console.error(err));
   };
 
   // ====== Início ======
-  fetch('fotos.json').then(r => r.json()).then(dados => {
-    fotos = dados;
-    escolheAba(hashInicial);
-    if (localStorage.getItem('fotos-noivos')) firebase = carregaFirebase();
-  }).catch(() => { status.textContent = 'Não foi possível carregar as fotos.'; });
+  // Espera a lista de arquivadas (até 4 s) para elas não piscarem na tela
+  Promise.all([fetch('fotos.json').then(r => r.json()), Promise.race([arquivoPronto, new Promise(ok => setTimeout(ok, 4000))])])
+    .then(([dados]) => { fotos = dados; escolheAba(hashInicial); })
+    .catch(() => { status.textContent = 'Não foi possível carregar as fotos.'; });
 </script>
 </body>
 </html>

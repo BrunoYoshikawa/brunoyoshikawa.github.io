@@ -37,6 +37,8 @@ const PRESENTES = "presentes";
 const MESAS_DOC = ["config", "mesas"];
 // Fotos escolhidas pelos noivos para o álbum (fotos/index.html): { fotos: ["Alan/EB-1.jpg", ...] }
 const ALBUM_DOC = ["config", "album"];
+// Fotos arquivadas pelos noivos (fotos/index.html): somem da galeria para todos. Leitura pública.
+const ARQUIVO_DOC = ["config", "arquivo"];
 
 /**
  * Database Service for RSVP
@@ -148,6 +150,16 @@ export const dbService = {
   // Admin: inclui/tira uma foto do álbum (arrayUnion/arrayRemove: os dois podem escolher ao mesmo tempo)
   async setAlbumPhoto(foto, incluir) {
     await setDoc(doc(db, ...ALBUM_DOC), { fotos: incluir ? arrayUnion(foto) : arrayRemove(foto), atualizadoEm: serverTimestamp() }, { merge: true });
+  },
+
+  // Público: escuta as fotos arquivadas ([] se ainda não existe)
+  subscribeToArchive(callback, onError) {
+    return onSnapshot(doc(db, ...ARQUIVO_DOC), (snap) => callback(snap.data()?.fotos || []), onError);
+  },
+
+  // Admin: arquiva/restaura uma foto
+  async setArchivedPhoto(foto, arquivar) {
+    await setDoc(doc(db, ...ARQUIVO_DOC), { fotos: arquivar ? arrayUnion(foto) : arrayRemove(foto), atualizadoEm: serverTimestamp() }, { merge: true });
   },
 
   async importGuests(guests) {

@@ -76,6 +76,12 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Fotos arquivadas (somem da galeria): todos leem, só admins mudam
+    match /config/arquivo {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // Lista de convidados: só admins
     match /convidados/{id} {
       allow read, write: if isAdmin();
