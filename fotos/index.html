@@ -119,7 +119,7 @@
   const visiveis = () => fotos.filter(f => !arquivo.has(f[0]));
   // Rostos (fotos/rostos.json, gerado por rostos.py): { foto: [[x, y, w, h, pessoa], ...] }, caixa em fração da foto
   let rostos = {}, fotosDaPessoa = new Map(), pessoa = null; // pessoa: número do grupo da aba "Pessoa"
-  let verPessoas = localStorage.getItem('fotos-ver-pessoas') !== '0';
+  let verPessoas = false; // caixas dos rostos só aparecem depois de tocar em "Pessoas"
 
   // ====== Abas ======
   function desenhaAbas() {
@@ -251,7 +251,7 @@
     visor.close(); pessoa = +b.dataset.pessoa; escolheAba('pessoa'); scrollTo(0, 0);
   };
   $('pessoasVisor').onclick = () => {
-    verPessoas = !verPessoas; localStorage.setItem('fotos-ver-pessoas', verPessoas ? '1' : '0');
+    verPessoas = !verPessoas;
     $('pessoasVisor').setAttribute('aria-pressed', verPessoas); desenhaRostos();
   };
   $('ant').onclick = () => abrir(atual - 1);
