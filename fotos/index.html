@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fotos - Bruno e Elizabete</title>
+<link rel="icon" href="/favicon.ico">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; background: #fbf6e9; color: #2f3a3f; font-family: Inter, system-ui, sans-serif; }
+  header { text-align: center; padding: 40px 20px 20px; }
+  h1 { font-family: "Playfair Display", Georgia, serif; font-weight: 500; font-size: 36px; margin: 0 0 6px; }
+  header p { margin: 0; color: #5f6d6a; }
+  a, .link { color: #2f6fa1; }
+  .link { background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+
+  #barra { position: sticky; top: 0; z-index: 2; background: rgba(251, 246, 233, .96); backdrop-filter: blur(6px); border-bottom: 1px solid #e5dcc7; padding: 10px 12px; }
+  #abas { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  #abas button { font: inherit; font-size: 14px; border: 1px solid #e5dcc7; background: #fff; color: #2f3a3f; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  #abas button[aria-pressed="true"] { background: #2f6fa1; border-color: #2f6fa1; color: #fff; }
+  #abas small { opacity: .7; margin-left: 4px; }
+  #pular { display: flex; align-items: center; gap: 10px; max-width: 700px; margin: 10px auto 0; font-size: 14px; color: #5f6d6a; }
+  #pular input { flex: 1; accent-color: #2f6fa1; }
+  #pular span { min-width: 120px; text-align: right; font-variant-numeric: tabular-nums; }
+  #acoesAlbum { text-align: center; margin-top: 8px; font-size: 14px; }
+  #acoesAlbum button { font: inherit; font-size: 14px; border: 0; border-radius: 8px; background: #2f6fa1; color: #fff; padding: 6px 14px; cursor: pointer; }
+
+  #grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; max-width: 1400px; margin: 0 auto; padding: 8px 6px 40px; }
+  .item { position: relative; aspect-ratio: 1; background: #e5dcc7; scroll-margin-top: 140px; }
+  .item .abrir { padding: 0; border: 0; width: 100%; height: 100%; background: none; cursor: zoom-in; display: block; }
+  .item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .item button:focus-visible { outline: 3px solid #2f6fa1; outline-offset: 2px; }
+  .coracao { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .35); color: #fff; font-size: 18px; line-height: 34px; cursor: pointer; }
+  .coracao[aria-pressed="true"] { background: #c0392b; }
+  body:not(.noivos) .coracao { display: none; }
+  #fim { height: 1px; }
+  #status { text-align: center; color: #5f6d6a; padding: 0 0 40px; }
+  [hidden] { display: none !important; }
+
+  dialog { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(15, 18, 20, .96); color: #fff; }
+  dialog img { position: absolute; inset: 0 0 56px; width: 100%; height: calc(100% - 56px); object-fit: contain; }
+  .controles { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+  .controles button, .controles a { font: inherit; font-size: 15px; color: #fff; background: rgba(255, 255, 255, .12); border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; text-decoration: none; }
+  .controles button:focus-visible, .controles a:focus-visible { outline: 3px solid #f5c400; }
+  #albumVisor[aria-pressed="true"] { background: #c0392b; }
+  body:not(.noivos) #albumVisor { display: none; }
+  #fechar { position: absolute; top: 12px; right: 12px; font-size: 22px; line-height: 1; padding: 8px 14px; color: #fff; background: rgba(255, 255, 255, .12); border: 0; border-radius: 8px; cursor: pointer; z-index: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Nossas fotos</h1>
+  <p>01/11/2026 · Fazenda Fagundes · <a href="/home.html">voltar ao site</a> · <button class="link" id="entrar" type="button">área dos noivos</button></p>
+</header>
+
+<div id="barra">
+  <div id="abas" role="group" aria-label="Momentos"></div>
+  <label id="pular">Pular para <input id="slider" type="range" min="1" value="1"> <span id="sliderTxt"></span></label>
+  <div id="acoesAlbum" hidden><button id="copiar" type="button">Copiar lista do álbum</button></div>
+</div>
+
+<main id="grade" aria-label="Fotos do casamento"></main>
+<div id="fim"></div>
+<p id="status" role="status">Carregando…</p>
+
+<dialog id="visor" aria-label="Foto ampliada">
+  <button id="fechar" aria-label="Fechar">&times;</button>
+  <img id="grande" alt="">
+  <div class="controles">
+    <button id="ant" aria-label="Foto anterior">&#9664;</button>
+    <span id="pos"></span>
+    <button id="prox" aria-label="Próxima foto">&#9654;</button>
+    <button id="albumVisor" aria-pressed="false">&#9825; Álbum</button>
+    <a id="baixar" target="_blank" rel="noopener">Abrir</a>
+  </div>
+</dialog>
+
+<script type="module">
+  // Endereço público do bucket R2 com as pastas thumb/ e web/ geradas por preparar.sh (sem barra no final)
+  const BASE = 'https://fotos.brunoelizabete.com';
+  const LOTE = 40;        // fotos adicionadas à grade por vez
+  const META_ALBUM = 80;  // fotos que os noivos querem escolher
+  // Categorias gravadas por preparar.sh em fotos.json (pelo horário das fotos)
+  const ABAS = [
+    ['todas', 'Todas'], ['p', 'Preparação'], ['c', 'Cerimônia'], ['f', 'Festa'], ['a', 'After party'], ['album', 'Álbum'],
+  ];
+
+  const $ = id => document.getElementById(id);
+  const grade = $('grade'), status = $('status'), visor = $('visor'), grande = $('grande'), slider = $('slider');
+  const url = (tipo, foto) => BASE + '/' + tipo + '/' + foto.split('/').map(encodeURIComponent).join('/');
+  let fotos = [], lista = [], mostradas = 0, atual = 0, aba = 'todas';
+  const hashInicial = location.hash.slice(1); // a aba Álbum só existe depois do login
+  let album = new Set(), db = null; // db: serviço do Firebase, só para os noivos logados
+
+  // ====== Abas ======
+  function desenhaAbas() {
+    $('abas').innerHTML = ABAS.filter(([id]) => id !== 'album' || db).map(([id, nome]) => {
+      const n = id === 'todas' ? fotos.length : id === 'album' ? `${album.size}/${META_ALBUM}` : fotos.filter(f => f[1] === id).length;
+      return `<button type="button" data-aba="${id}" aria-pressed="${id === aba}">${nome}<small>${n}</small></button>`;
+    }).join('');
+  }
+  $('abas').onclick = e => { const b = e.target.closest('button'); if (b) escolheAba(b.dataset.aba); };
+
+  function escolheAba(id) {
+    aba = ABAS.some(([a]) => a === id) && (id !== 'album' || db) ? id : 'todas';
+    lista = aba === 'todas' ? fotos.map(f => f[0])
+      : aba === 'album' ? fotos.map(f => f[0]).filter(f => album.has(f)) // ordem cronológica
+      : fotos.filter(f => f[1] === aba).map(f => f[0]);
+    history.replaceState(null, '', aba === 'todas' ? location.pathname : '#' + aba);
+    $('acoesAlbum').hidden = aba !== 'album';
+    grade.innerHTML = ''; mostradas = 0;
+    slider.max = Math.max(1, lista.length); slider.value = 1; textoSlider();
+    desenhaAbas();
+    maisFotos();
+  }
+
+  // ====== Grade ======
+  function maisFotos(ate = mostradas + LOTE) {
+    ate = Math.min(lista.length, ate);
+    for (let i = mostradas; i < ate; i++) {
+      const foto = lista[i], item = document.createElement('div');
+      item.className = 'item';
+      item.innerHTML = `<button class="abrir" type="button" aria-label="Abrir foto ${i + 1}"><img loading="lazy" decoding="async" alt="" src="${url('thumb', foto)}"></button>`
+        + `<button class="coracao" type="button" aria-label="Escolher para o álbum" aria-pressed="${album.has(foto)}">&#9829;</button>`;
+      item.querySelector('.abrir').onclick = () => abrir(i);
+      item.querySelector('.coracao').onclick = () => alternaAlbum(foto);
+      item.dataset.foto = foto;
+      grade.appendChild(item);
+    }
+    mostradas = ate;
+    status.textContent = !lista.length ? (aba === 'album' ? 'Nenhuma foto escolhida ainda: toque no ♥ das fotos.' : 'Nenhuma foto.')
+      : mostradas < lista.length ? `${mostradas} de ${lista.length} fotos` : `${lista.length} fotos`;
+  }
+
+  // Carrega o próximo lote quando o fim da grade chega perto da tela
+  new IntersectionObserver(([e]) => { if (e.isIntersecting && mostradas < lista.length) maisFotos(); },
+    { rootMargin: '800px' }).observe($('fim'));
+
+  // ====== Pular para (salto rápido) ======
+  const textoSlider = () => { $('sliderTxt').textContent = lista.length ? `foto ${slider.value} de ${lista.length}` : ''; };
+  slider.oninput = textoSlider;
+  slider.onchange = () => irPara(slider.value - 1);
+  function irPara(i) {
+    if (i >= mostradas) maisFotos(i + LOTE);
+    grade.children[i]?.scrollIntoView({ block: 'start' });
+  }
+  // Mantém o slider acompanhando a rolagem
+  let rolando = null;
+  addEventListener('scroll', () => {
+    clearTimeout(rolando);
+    rolando = setTimeout(() => {
+      const y = $('barra').getBoundingClientRect().bottom + 10;
+      const el = document.elementFromPoint(innerWidth / 2, y)?.closest('.item');
+      if (el) { slider.value = [...grade.children].indexOf(el) + 1; textoSlider(); }
+    }, 120);
+  }, { passive: true });
+
+  // ====== Visor ======
+  function abrir(i) {
+    if (!lista.length) return;
+    atual = (i + lista.length) % lista.length;
+    grande.src = url('web', lista[atual]);
+    $('baixar').href = grande.src;
+    $('pos').textContent = `${atual + 1} / ${lista.length}`;
+    $('albumVisor').setAttribute('aria-pressed', album.has(lista[atual]));
+    new Image().src = url('web', lista[(atual + 1) % lista.length]); // pré-carrega a próxima
+    if (!visor.open) visor.showModal();
+    if (atual >= mostradas) maisFotos(atual + 1); // mantém a grade alinhada ao navegar no visor
+  }
+  $('ant').onclick = () => abrir(atual - 1);
+  $('prox').onclick = () => abrir(atual + 1);
+  $('fechar').onclick = () => visor.close();
+  $('albumVisor').onclick = () => alternaAlbum(lista[atual]);
+  visor.addEventListener('close', () => grade.children[atual]?.querySelector('.abrir')?.focus());
+  grande.onclick = e => abrir(e.clientX < innerWidth / 2 ? atual - 1 : atual + 1);
+  document.addEventListener('keydown', e => {
+    if (!visor.open) return;
+    if (e.key === 'ArrowRight') abrir(atual + 1);
+    if (e.key === 'ArrowLeft') abrir(atual - 1);
+  });
+  // Deslizar o dedo no celular
+  let toqueX = null;
+  grande.addEventListener('touchstart', e => { toqueX = e.touches[0].clientX; }, { passive: true });
+  grande.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - toqueX;
+    if (Math.abs(dx) > 50) abrir(dx < 0 ? atual + 1 : atual - 1);
+  });
+
+  // ====== Álbum (só noivos: login Google + regras do Firestore em config/album) ======
+  function alternaAlbum(foto) {
+    if (!db) return;
+    db.dbService.setAlbumPhoto(foto, !album.has(foto))
+      .catch(err => { console.error(err); alert('Não foi possível salvar no álbum: ' + err.message); });
+  }
+
+  function atualizaAlbum(nova) {
+    album = new Set(nova);
+    grade.querySelectorAll('.item').forEach(el => el.querySelector('.coracao').setAttribute('aria-pressed', album.has(el.dataset.foto)));
+    if (visor.open) $('albumVisor').setAttribute('aria-pressed', album.has(lista[atual]));
+    desenhaAbas();
+  }
+
+  $('copiar').onclick = () => {
+    navigator.clipboard.writeText(lista.join('\n'))
+      .then(() => { $('copiar').textContent = `Copiado (${lista.length} fotos)`; setTimeout(() => { $('copiar').textContent = 'Copiar lista do álbum'; }, 2000); });
+  };
+
+  // O Firebase só é carregado para quem clica em "área dos noivos" (ou já entrou antes neste navegador)
+  let parar = null;
+  async function carregaFirebase() {
+    const mod = await import('../server/firebase-db.js?v=20261207');
+    mod.authService.onChange(user => {
+      parar?.(); parar = null;
+      if (!user) { sair(); return; }
+      parar = mod.dbService.subscribeToAlbum(nova => {
+        if (!db) { db = mod; document.body.classList.add('noivos'); localStorage.setItem('fotos-noivos', '1'); $('entrar').textContent = 'sair'; }
+        atualizaAlbum(nova);
+        if (hashInicial === 'album' && aba !== 'album') escolheAba('album');
+      }, err => {
+        console.error(err);
+        alert(`A conta ${user.email} não tem acesso ao álbum.`);
+        mod.authService.signOut();
+      });
+    });
+    return mod;
+  }
+  function sair() {
+    db = null; album = new Set();
+    document.body.classList.remove('noivos'); localStorage.removeItem('fotos-noivos');
+    $('entrar').textContent = 'área dos noivos';
+    if (aba === 'album') escolheAba('todas'); else desenhaAbas();
+  }
+  let firebase = null;
+  $('entrar').onclick = async () => {
+    firebase ||= carregaFirebase();
+    const mod = await firebase;
+    (db ? mod.authService.signOut() : mod.authService.signIn()).catch(err => console.error(err));
+  };
+
+  // ====== Início ======
+  fetch('fotos.json').then(r => r.json()).then(dados => {
+    fotos = dados;
+    escolheAba(hashInicial);
+    if (localStorage.getItem('fotos-noivos')) firebase = carregaFirebase();
+  }).catch(() => { status.textContent = 'Não foi possível carregar as fotos.'; });
+</script>
+</body>
+</html>

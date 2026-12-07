@@ -71,6 +71,11 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Fotos escolhidas para o álbum (fotos/index.html): só admins
+    match /config/album {
+      allow read, write: if isAdmin();
+    }
+
     // Lista de convidados: só admins
     match /convidados/{id} {
       allow read, write: if isAdmin();

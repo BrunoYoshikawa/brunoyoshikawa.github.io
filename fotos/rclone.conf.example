@@ -1,0 +1,18 @@
+# Modelo de configuração do rclone para enviar as fotos ao Cloudflare R2.
+#
+# 1. Copie para fotos/rclone.conf (fica fora do git):  cp fotos/rclone.conf.example fotos/rclone.conf
+# 2. Preencha com os dados do token de API do R2 (Cloudflare > R2 > Manage API tokens):
+#    - access_key_id / secret_access_key: as chaves "S3" mostradas ao criar o token
+#    - endpoint: https://<ACCOUNT_ID>.r2.cloudflarestorage.com (Account ID aparece na página do R2)
+# 3. Teste:   rclone --config fotos/rclone.conf lsf r2:<NOME_DO_BUCKET>   (sem erro = chaves certas)
+#    Envie:   rclone --config fotos/rclone.conf copy fotos/fotos_tratadas r2:<NOME_DO_BUCKET> --progress --transfers 16
+
+[r2]
+type = s3
+provider = Cloudflare
+access_key_id = COLE_AQUI_O_ACCESS_KEY_ID
+secret_access_key = COLE_AQUI_O_SECRET_ACCESS_KEY
+endpoint = https://COLE_AQUI_O_ACCOUNT_ID.r2.cloudflarestorage.com
+acl = private
+# Token com acesso só a um bucket não pode verificar/criar buckets
+no_check_bucket = true

@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getFirestore, collection, onSnapshot, doc, updateDoc, deleteDoc, setDoc, addDoc, writeBatch, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { getFirestore, collection, onSnapshot, doc, updateDoc, deleteDoc, setDoc, addDoc, writeBatch, query, orderBy, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app-check.js";
 import { firebaseConfig, RECAPTCHA_SITE_KEY } from "./firebase-config.js?v=20261028b";
@@ -35,6 +35,8 @@ const PRESENTES = "presentes";
 // Mapa de mesas (admin-mesas.html): imagem do layout, posição e grupo de cada mesa.
 // Cada convidado guarda a sua mesa no campo "mesa" (ex.: "M6").
 const MESAS_DOC = ["config", "mesas"];
+// Fotos escolhidas pelos noivos para o álbum (fotos/index.html): { fotos: ["Alan/EB-1.jpg", ...] }
+const ALBUM_DOC = ["config", "album"];
 
 /**
  * Database Service for RSVP
@@ -136,6 +138,16 @@ export const dbService = {
   async saveSeating(data) {
     await setDoc(doc(db, ...MESAS_DOC), { ...data, atualizadoEm: serverTimestamp() }, { merge: true });
     return { success: true };
+  },
+
+  // Admin: escuta as fotos escolhidas para o álbum ([] se ainda não existe)
+  subscribeToAlbum(callback, onError) {
+    return onSnapshot(doc(db, ...ALBUM_DOC), (snap) => callback(snap.data()?.fotos || []), onError);
+  },
+
+  // Admin: inclui/tira uma foto do álbum (arrayUnion/arrayRemove: os dois podem escolher ao mesmo tempo)
+  async setAlbumPhoto(foto, incluir) {
+    await setDoc(doc(db, ...ALBUM_DOC), { fotos: incluir ? arrayUnion(foto) : arrayRemove(foto), atualizadoEm: serverTimestamp() }, { merge: true });
   },
 
   async importGuests(guests) {

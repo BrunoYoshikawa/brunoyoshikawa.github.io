@@ -21,3 +21,9 @@ verificador/.env*
 # Dados pessoais dos convidados (nunca publicar: o repositório é público)
 convidados-*.csv
 privado/
+
+# Fotos do casamento: originais e versões geradas ficam só no R2 (ver fotos/preparar.sh)
+fotos/Fotos Raw/
+fotos/fotos_tratadas/
+# Config do rclone com as chaves do R2 (modelo em fotos/rclone.conf.example)
+fotos/rclone.conf
