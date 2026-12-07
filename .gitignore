@@ -25,7 +25,11 @@ privado/
 # Fotos do casamento: originais e versões geradas ficam só no R2 (ver fotos/preparar.sh)
 fotos/Fotos Raw/
 fotos/fotos_tratadas/
+fotos/originais_jxl/
 # Config do rclone com as chaves do R2 (modelo em fotos/rclone.conf.example)
 fotos/rclone.conf
 # Vetores de rosto (dado biométrico) e modelos: só no Mac (ver fotos/rostos.py)
 fotos/rostos_dados/
+
+# Cache local do wrangler (CLI da Cloudflare)
+.wrangler/

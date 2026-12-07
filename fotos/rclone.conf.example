@@ -16,3 +16,16 @@ endpoint = https://COLE_AQUI_O_ACCOUNT_ID.r2.cloudflarestorage.com
 acl = private
 # Token com acesso só a um bucket não pode verificar/criar buckets
 no_check_bucket = true
+
+# Bucket privado com os originais comprimidos (fotos/originais_jxl, ver fotos/comprimir_raw.sh)
+# Token separado, com acesso só a esse bucket. Mesmo Account ID, então o endpoint é o mesmo.
+# Teste:  rclone --config fotos/rclone.conf lsf r2-originais:<NOME_DO_BUCKET>
+# Envie:  rclone --config fotos/rclone.conf copy fotos/originais_jxl r2-originais:<NOME_DO_BUCKET> --progress --transfers 16
+[r2-originais]
+type = s3
+provider = Cloudflare
+access_key_id = COLE_AQUI_O_ACCESS_KEY_ID
+secret_access_key = COLE_AQUI_O_SECRET_ACCESS_KEY
+endpoint = https://COLE_AQUI_O_ACCOUNT_ID.r2.cloudflarestorage.com
+acl = private
+no_check_bucket = true
