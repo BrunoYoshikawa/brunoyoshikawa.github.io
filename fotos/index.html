@@ -41,7 +41,11 @@
   .item button:focus-visible { outline: 3px solid #2f6fa1; outline-offset: 2px; }
   .coracao { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .35); color: #fff; font-size: 18px; line-height: 34px; cursor: pointer; }
   .coracao[aria-pressed="true"] { background: #c0392b; }
-  body:not(.noivos) .coracao { display: none; }
+  /* Corações só no modo "Editar álbum" (botão da barra, só para os noivos) */
+  body:not(.editando) .coracao, body:not(.editando) #albumVisor { display: none; }
+  #editarAlbum { font: inherit; font-size: 14px; border: 1px solid #e5dcc7; background: #fff; color: #2f3a3f; border-radius: 999px; padding: 4px 12px; cursor: pointer; white-space: nowrap; }
+  #editarAlbum[aria-pressed="true"] { background: #c0392b; border-color: #c0392b; color: #fff; }
+  body:not(.noivos) #editarAlbum { display: none; }
   #status { text-align: center; color: #5f6d6a; padding: 0 0 40px; }
   [hidden] { display: none !important; }
 
@@ -51,7 +55,7 @@
   .controles button, .controles a { font: inherit; font-size: 15px; color: #fff; background: rgba(255, 255, 255, .12); border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; text-decoration: none; }
   .controles button:focus-visible, .controles a:focus-visible { outline: 3px solid #f5c400; }
   #albumVisor[aria-pressed="true"] { background: #c0392b; }
-  body:not(.noivos) #albumVisor, body:not(.noivos) #arquivarVisor { display: none; }
+  body:not(.noivos) #arquivarVisor { display: none; }
   #rostos { position: absolute; inset: 0 0 56px; pointer-events: none; }
   #rostos button { position: absolute; pointer-events: auto; border: 2px solid rgba(255, 255, 255, .9); border-radius: 8px; background: transparent; cursor: pointer; box-shadow: 0 0 0 1px rgba(0, 0, 0, .4); }
   #rostos button:hover, #rostos button:focus-visible { border-color: #f5c400; outline: none; background: rgba(245, 196, 0, .15); }
@@ -75,7 +79,8 @@
 
 <div id="barra">
   <div id="abas" role="group" aria-label="Momentos"></div>
-  <label id="pular">Pular para <input id="slider" type="range" min="1" value="1"> <span id="sliderTxt"></span></label>
+  <div id="pular"><label for="slider">Pular para</label> <input id="slider" type="range" min="1" value="1"> <span id="sliderTxt"></span>
+    <button id="editarAlbum" type="button" aria-pressed="false">&#9829; Editar álbum</button></div>
   <div id="acoesAlbum" hidden><button id="copiar" type="button">Copiar lista do álbum</button></div>
 </div>
 
@@ -338,9 +343,15 @@
     });
   })).catch(err => console.error('Firebase indisponível', err));
 
+  $('editarAlbum').onclick = () => {
+    const on = document.body.classList.toggle('editando');
+    $('editarAlbum').setAttribute('aria-pressed', on);
+  };
+
   function sair() {
     db = null; album = new Set();
-    document.body.classList.remove('noivos');
+    document.body.classList.remove('noivos', 'editando');
+    $('editarAlbum').setAttribute('aria-pressed', false);
     $('entrar').textContent = 'área dos noivos';
     if (SO_NOIVOS.includes(aba)) escolheAba('todas'); else desenhaAbas();
   }
