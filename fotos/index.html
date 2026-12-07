@@ -14,6 +14,7 @@
   a, .link { color: #2f6fa1; }
   .link { background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
 
+  #barra { transition: transform .25s; }
   #barra { position: sticky; top: 0; z-index: 2; background: rgba(251, 246, 233, .96); backdrop-filter: blur(6px); border-bottom: 1px solid #e5dcc7; padding: 10px 12px; }
   #abas { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
   #abas button { font: inherit; font-size: 14px; border: 1px solid #e5dcc7; background: #fff; color: #2f3a3f; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
@@ -51,7 +52,19 @@
   .controles button:focus-visible, .controles a:focus-visible { outline: 3px solid #f5c400; }
   #albumVisor[aria-pressed="true"] { background: #c0392b; }
   body:not(.noivos) #albumVisor, body:not(.noivos) #arquivarVisor { display: none; }
+  #rostos { position: absolute; inset: 0 0 56px; pointer-events: none; }
+  #rostos button { position: absolute; pointer-events: auto; border: 2px solid rgba(255, 255, 255, .9); border-radius: 8px; background: transparent; cursor: pointer; box-shadow: 0 0 0 1px rgba(0, 0, 0, .4); }
+  #rostos button:hover, #rostos button:focus-visible { border-color: #f5c400; outline: none; background: rgba(245, 196, 0, .15); }
+  #pessoasVisor[aria-pressed="true"] { background: #2f6fa1; }
+  .avatar { display: inline-block; width: 22px; height: 22px; border-radius: 50%; vertical-align: -6px; margin-right: 6px; background-repeat: no-repeat; }
   #fechar { position: absolute; top: 12px; right: 12px; font-size: 22px; line-height: 1; padding: 8px 14px; color: #fff; background: rgba(255, 255, 255, .12); border: 0; border-radius: 8px; cursor: pointer; z-index: 1; }
+  /* Celular: a barra some ao rolar para baixo e volta ao rolar para cima */
+  @media (max-width: 700px) {
+    #barra.oculta { transform: translateY(-100%); }
+    #abas { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; }
+    #abas button { white-space: nowrap; flex: none; }
+    #grade { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 3px; padding: 6px 3px 40px; }
+  }
 </style>
 </head>
 <body>
@@ -73,10 +86,12 @@
   <button id="fechar" aria-label="Fechar">&times;</button>
   <img id="grande" alt="">
   <span id="carregandoFoto" class="girando" hidden>Carregando foto…</span>
+  <div id="rostos"></div>
   <div class="controles">
     <button id="ant" aria-label="Foto anterior">&#9664;</button>
     <span id="pos"></span>
     <button id="prox" aria-label="Próxima foto">&#9654;</button>
+    <button id="pessoasVisor" aria-pressed="false" hidden title="Toque num rosto para ver as fotos da pessoa">Pessoas</button>
     <button id="albumVisor" aria-pressed="false">&#9825; Álbum</button>
     <button id="arquivarVisor">Arquivar</button>
     <a id="baixar" target="_blank" rel="noopener">Abrir</a>
@@ -102,20 +117,37 @@
   let album = new Set(), db = null; // db: serviço do Firebase, só para os noivos logados
   let arquivo = new Set();          // fotos arquivadas pelos noivos: somem para todos (config/arquivo)
   const visiveis = () => fotos.filter(f => !arquivo.has(f[0]));
+  // Rostos (fotos/rostos.json, gerado por rostos.py): { foto: [[x, y, w, h, pessoa], ...] }, caixa em fração da foto
+  let rostos = {}, fotosDaPessoa = new Map(), pessoa = null; // pessoa: número do grupo da aba "Pessoa"
+  let verPessoas = localStorage.getItem('fotos-ver-pessoas') !== '0';
 
   // ====== Abas ======
   function desenhaAbas() {
     $('abas').innerHTML = ABAS.filter(([id]) => db || !SO_NOIVOS.includes(id)).map(([id, nome]) => {
       const n = id === 'album' ? `${listaDaAba('album').length}/${META_ALBUM}` : listaDaAba(id).length;
       return `<button type="button" data-aba="${id}" aria-pressed="${id === aba}">${nome}<small>${n}</small></button>`;
-    }).join('');
+    }).join('') + (pessoa === null ? '' : `<button type="button" data-aba="pessoa" aria-pressed="${aba === 'pessoa'}">${avatar(pessoa)}Esta pessoa<small>${listaDaAba('pessoa').length}</small></button>`
+      + `<button type="button" data-aba="sem-pessoa" aria-label="Fechar filtro da pessoa">&times;</button>`);
   }
-  $('abas').onclick = e => { const b = e.target.closest('button'); if (b) escolheAba(b.dataset.aba); };
+  $('abas').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.aba === 'sem-pessoa') { pessoa = null; escolheAba('todas'); } else escolheAba(b.dataset.aba);
+  };
+
+  // Recorte do rosto da pessoa (primeira foto em que aparece), usando a miniatura como fundo
+  function avatar(p) {
+    const foto = [...fotosDaPessoa.get(p) || []][0]; if (!foto) return '';
+    const [x, y, w, h] = rostos[foto].find(r => r[4] === p);
+    const pos = (a, t) => (t >= 1 ? 0 : a / (1 - t) * 100).toFixed(1);
+    return `<span class="avatar" aria-hidden="true" style="background-image:url('${url('thumb', foto)}');background-size:${(100 / w).toFixed(1)}% ${(100 / h).toFixed(1)}%;background-position:${pos(x, w)}% ${pos(y, h)}%"></span>`;
+  }
 
   function escolheAba(id) {
-    aba = ABAS.some(([a]) => a === id) && (db || !SO_NOIVOS.includes(id)) ? id : 'todas';
+    const m = /^pessoa-(\d+)$/.exec(id);
+    if (m && fotosDaPessoa.has(+m[1])) { pessoa = +m[1]; id = 'pessoa'; }
+    aba = (ABAS.some(([a]) => a === id) && (db || !SO_NOIVOS.includes(id))) || (id === 'pessoa' && pessoa !== null) ? id : 'todas';
     lista = listaDaAba(aba);
-    history.replaceState(null, '', aba === 'todas' ? location.pathname : '#' + aba);
+    history.replaceState(null, '', aba === 'todas' ? location.pathname : '#' + (aba === 'pessoa' ? 'pessoa-' + pessoa : aba));
     $('acoesAlbum').hidden = aba !== 'album';
     grade.innerHTML = ''; mostradas = 0;
     slider.max = Math.max(1, lista.length); slider.value = 1; textoSlider();
@@ -130,6 +162,7 @@
     const v = visiveis();
     return id === 'todas' ? v.map(f => f[0])
       : id === 'album' ? v.map(f => f[0]).filter(f => album.has(f))
+      : id === 'pessoa' ? v.map(f => f[0]).filter(f => fotosDaPessoa.get(pessoa)?.has(f))
       : v.filter(f => f[1] === id).map(f => f[0]);
   }
 
@@ -168,12 +201,14 @@
     if (i >= mostradas) maisFotos(i + LOTE);
     grade.children[i]?.scrollIntoView({ block: 'start' });
   }
-  // Mantém o slider acompanhando a rolagem
-  let rolando = null;
+  // Mantém o slider acompanhando a rolagem e esconde a barra ao descer (só faz efeito no celular, via CSS)
+  let rolando = null, ultimoY = scrollY;
   addEventListener('scroll', () => {
+    const dy = scrollY - ultimoY;
+    if (Math.abs(dy) > 8) { $('barra').classList.toggle('oculta', dy > 0 && scrollY > 200); ultimoY = scrollY; }
     clearTimeout(rolando);
     rolando = setTimeout(() => {
-      const y = $('barra').getBoundingClientRect().bottom + 10;
+      const y = Math.max(0, $('barra').getBoundingClientRect().bottom) + 10;
       const el = document.elementFromPoint(innerWidth / 2, y)?.closest('.item');
       if (el) { slider.value = [...grade.children].indexOf(el) + 1; textoSlider(); }
     }, 120);
@@ -184,8 +219,11 @@
     if (!lista.length) return;
     atual = (i + lista.length) % lista.length;
     $('carregandoFoto').hidden = false;
+    $('rostos').innerHTML = '';
+    $('pessoasVisor').hidden = !rostos[lista[atual]];
+    $('pessoasVisor').setAttribute('aria-pressed', verPessoas);
     grande.src = url('web', lista[atual]);
-    if (grande.complete) $('carregandoFoto').hidden = true; // já estava em cache
+    if (grande.complete) { $('carregandoFoto').hidden = true; requestAnimationFrame(desenhaRostos); } // já estava em cache
     $('baixar').href = grande.src;
     $('pos').textContent = `${atual + 1} / ${lista.length}`;
     $('albumVisor').setAttribute('aria-pressed', album.has(lista[atual]));
@@ -193,8 +231,29 @@
     new Image().src = url('web', lista[(atual + 1) % lista.length]); // pré-carrega a próxima
     if (!visor.open) visor.showModal();
     if (atual >= mostradas) maisFotos(atual + 1); // mantém a grade alinhada ao navegar no visor
+    // Slider e grade acompanham o visor: ao fechar, você está no mesmo ponto
+    slider.value = atual + 1; textoSlider();
+    grade.children[atual]?.scrollIntoView({ block: 'center' });
   }
-  grande.onload = grande.onerror = () => { $('carregandoFoto').hidden = true; };
+  grande.onload = grande.onerror = () => { $('carregandoFoto').hidden = true; desenhaRostos(); };
+
+  // Caixas dos rostos sobre a foto (object-fit: contain: calcula onde a foto ficou na tela)
+  function desenhaRostos() {
+    const caixas = verPessoas && visor.open && grande.complete ? rostos[lista[atual]] || [] : [];
+    const W = grande.clientWidth, H = grande.clientHeight, nw = grande.naturalWidth, nh = grande.naturalHeight;
+    const k = Math.min(W / nw, H / nh) || 0, ox = (W - nw * k) / 2, oy = (H - nh * k) / 2;
+    $('rostos').innerHTML = caixas.map(([x, y, w, h, p]) =>
+      `<button type="button" data-pessoa="${p}" aria-label="Ver fotos desta pessoa" style="left:${ox + x * nw * k}px;top:${oy + y * nh * k}px;width:${w * nw * k}px;height:${h * nh * k}px"></button>`).join('');
+  }
+  addEventListener('resize', desenhaRostos);
+  $('rostos').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    visor.close(); pessoa = +b.dataset.pessoa; escolheAba('pessoa'); scrollTo(0, 0);
+  };
+  $('pessoasVisor').onclick = () => {
+    verPessoas = !verPessoas; localStorage.setItem('fotos-ver-pessoas', verPessoas ? '1' : '0');
+    $('pessoasVisor').setAttribute('aria-pressed', verPessoas); desenhaRostos();
+  };
   $('ant').onclick = () => abrir(atual - 1);
   $('prox').onclick = () => abrir(atual + 1);
   $('fechar').onclick = () => visor.close();
@@ -204,6 +263,7 @@
     db?.dbService.setArchivedPhoto(foto, !arquivo.has(foto))
       .catch(err => { console.error(err); alert('Não foi possível arquivar: ' + err.message); });
   };
+  visor.addEventListener('close', () => { $('rostos').innerHTML = ''; });
   visor.addEventListener('close', () => grade.children[atual]?.querySelector('.abrir')?.focus());
   grande.onclick = e => abrir(e.clientX < innerWidth / 2 ? atual - 1 : atual + 1);
   document.addEventListener('keydown', e => {
@@ -291,8 +351,16 @@
 
   // ====== Início ======
   // Espera a lista de arquivadas (até 4 s) para elas não piscarem na tela
-  Promise.all([fetch('fotos.json').then(r => r.json()), Promise.race([arquivoPronto, new Promise(ok => setTimeout(ok, 4000))])])
-    .then(([dados]) => { fotos = dados; escolheAba(hashInicial); })
+  const rostosPronto = fetch('rostos.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  Promise.all([fetch('fotos.json').then(r => r.json()), rostosPronto, Promise.race([arquivoPronto, new Promise(ok => setTimeout(ok, 4000))])])
+    .then(([dados, rs]) => {
+      fotos = dados; rostos = rs;
+      for (const [foto, caixas] of Object.entries(rostos)) for (const c of caixas) {
+        if (!fotosDaPessoa.has(c[4])) fotosDaPessoa.set(c[4], new Set());
+        fotosDaPessoa.get(c[4]).add(foto);
+      }
+      escolheAba(hashInicial);
+    })
     .catch(() => { status.textContent = 'Não foi possível carregar as fotos.'; });
 </script>
 </body>
