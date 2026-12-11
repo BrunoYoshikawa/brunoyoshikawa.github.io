@@ -110,9 +110,10 @@
   const META_ALBUM = 80;  // fotos que os noivos querem escolher
   // Categorias gravadas por preparar.sh em fotos.json (pelo horário das fotos)
   const ABAS = [
-    ['todas', 'Todas'], ['p', 'Preparação'], ['c', 'Cerimônia'], ['f', 'Festa'], ['a', 'After party'], ['album', 'Álbum'], ['arquivadas', 'Arquivadas'],
+    ['todas', 'Todas'], ['p', 'Preparação'], ['c', 'Cerimônia'], ['f', 'Festa'], ['a', 'After party'], ['festa', 'Festa + After party'], ['album', 'Álbum'], ['arquivadas', 'Arquivadas'],
   ];
   const SO_NOIVOS = ['album', 'arquivadas'];
+  const SO_LINK = ['festa']; // abas que só aparecem quando abertas pelo link (/festa)
 
   const $ = id => document.getElementById(id);
   const grade = $('grade'), status = $('status'), visor = $('visor'), grande = $('grande'), slider = $('slider');
@@ -128,7 +129,7 @@
 
   // ====== Abas ======
   function desenhaAbas() {
-    $('abas').innerHTML = ABAS.filter(([id]) => db || !SO_NOIVOS.includes(id)).map(([id, nome]) => {
+    $('abas').innerHTML = ABAS.filter(([id]) => (db || !SO_NOIVOS.includes(id)) && (!SO_LINK.includes(id) || id === aba)).map(([id, nome]) => {
       const n = id === 'album' ? `${listaDaAba('album').length}/${META_ALBUM}` : listaDaAba(id).length;
       return `<button type="button" data-aba="${id}" aria-pressed="${id === aba}">${nome}<small>${n}</small></button>`;
     }).join('') + (pessoa === null ? '' : `<button type="button" data-aba="pessoa" aria-pressed="${aba === 'pessoa'}">${avatar(pessoa)}Esta pessoa<small>${listaDaAba('pessoa').length}</small></button>`
@@ -168,6 +169,7 @@
     return id === 'todas' ? v.map(f => f[0])
       : id === 'album' ? v.map(f => f[0]).filter(f => album.has(f))
       : id === 'pessoa' ? v.map(f => f[0]).filter(f => fotosDaPessoa.get(pessoa)?.has(f))
+      : id === 'festa' ? v.filter(f => f[1] === 'f' || f[1] === 'a').map(f => f[0])
       : v.filter(f => f[1] === id).map(f => f[0]);
   }
 
